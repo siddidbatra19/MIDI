@@ -1,0 +1,59 @@
+#include <Arduino.h>
+#include "USB.h"
+#include "USBMIDI.h"
+
+SET_USB_MIDI_DEVICE_NAME("MIDI Keypad")
+USBMIDI MIDI;
+
+const int touchPins[7] = {1, 2, 4, 5, 6, 7, 8 };
+const int midiNotes[7] = {60, 62, 64, 65, 67, 69, 71};
+bool keyPressed[7] = {false};
+
+const int threshold = 15;
+uint16_t baseline[7];
+
+void noteOn(int note) {
+  MIDI.write(0x90);  
+  MIDI.write(note);
+  MIDI.write(100);  
+}
+
+void noteOff(int note) {
+  MIDI.write(0x80);  // Note Off, channel 1
+  MIDI.write(note);
+  MIDI.write(0);
+}
+
+void setup() {
+  MIDI.begin();
+  USB.begin();
+  delay(1000);
+
+  for (int i = 0; i < 7; i++) {
+    uint32_t total = 0;
+    for (int j = 0; j < 30; j++) {
+      total += touchRead(touchPins[i]);
+      delay(10);
+    }
+    baseline[i] = total / 30;
+    }}
+
+void loop() {
+  for (int i = 0; i < 7; i++) {
+    uint16_t value = touchRead(touchPins[i]);
+    bool touched = value > baseline[i] + threshold;
+    if (touched && !keyPressed[i]) {
+      noteOn(midiNotes[i]);
+      keyPressed[i] = true;
+    }
+    if (!touched && keyPressed[i]) {
+      noteOff(midiNotes[i]);
+      keyPressed[i] = false;
+      }
+    if (!keyPressed[i]) {
+      baseline[i] = (baseline[i] * 99 + value) / 100;
+    }
+  }
+
+  delay(5);
+}
